@@ -27,6 +27,7 @@ Advanced machine learning system for detecting fake news using RTX 4070-optimize
 ## 📁 Repository Structure
 ```
 ├── machine_learning_Train.ipynb    # Main training notebook
+├── transformer_comparison.py       # Script for BERT/RoBERTa comparison
 ├── Fake.csv                        # Fake news dataset
 ├── True.csv                        # Real news dataset  
 ├── README.md                       # Project documentation
@@ -68,7 +69,17 @@ pip install -r requirements.txt
 
 # Open the main notebook
 jupyter notebook machine_learning_Train.ipynb
+
+# Run Transformer Model Comparison
+python transformer_comparison.py
 ```
+
+## 🤖 Transformer Models (BERT & RoBERTa)
+A separate script `transformer_comparison.py` is available to compare the performance of transformer-based models (BERT, RoBERTa) against the LSTM baseline.
+- **BERT (bert-base-uncased)**: Fine-tuned for binary classification.
+- **RoBERTa (roberta-base)**: Optimized version of BERT.
+
+These models are computationally intensive and trained for fewer epochs for comparison.
 
 ## 💡 Key Insights
 - **Hardware optimization** is as important as algorithm selection for deep learning
@@ -123,7 +134,7 @@ selenium>=4.0.0
 - **Split**: 70% training, 15% validation, 15% test
 
 ## 🚀 Future Improvements
-- [ ] Implement transformer models (BERT, RoBERTa) for comparison
+- [x] Implement transformer models (BERT, RoBERTa) for comparison
 - [ ] Add multilingual fake news detection capabilities
 - [ ] Deploy model as REST API for real-time predictions
 - [ ] Implement attention visualization for model interpretability
