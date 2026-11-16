@@ -1,152 +1,85 @@
-# Fake News Detection using Deep Learning
+# Fake News Detection: What Is the Model Really Learning?
 
-## 🎯 Project Overview
-Advanced machine learning system for detecting fake news using RTX 4070-optimized deep learning. Achieved **99.8% accuracy** on real Kaggle dataset with 44,868 news articles.
+I trained several models (Bidirectional LSTM, Random Forest, Logistic Regression, BERT/RoBERTa)
+on the popular Kaggle "Fake and Real News" dataset and got around 99% accuracy.
+That number looked too good, so I investigated it.
 
-## 🏆 Key Results
-- **99.8% accuracy** with RTX 4070-optimized LSTM
-- **Perfect ROC AUC of 1.000** - exceptional model discrimination  
-- **59,348-word vocabulary** processed efficiently
-- **256 batch size** (4x larger than standard) enabled by GPU optimization
-- **6-minute training time** for full model convergence
+**Finding:** on this dataset, near-perfect accuracy does not mean the model detects fake news.
+A single rule, *"does the article contain the word '(Reuters)'?"*, already reaches **99.6%**.
+The models mostly learn **where an article was published and how it is written**, not whether it is true.
 
-## 📊 Model Comparison
-| Model | Accuracy | F1-Score | Training Time |
-|-------|----------|----------|---------------|
-| RTX 4070 LSTM | 99.8% | 0.998 | ~6 minutes |
-| Logistic Regression | 99.0% | 0.990 | <1 minute |
-| Random Forest | 99.6% | 0.996 | ~5 seconds |
+## Key results
 
-## 🔧 Technical Stack
-- **Hardware**: RTX 4070 Laptop GPU + i7-13th Gen
-- **Framework**: PyTorch with CUDA optimization
-- **Models**: Bidirectional LSTM, Logistic Regression, Random Forest
-- **Dataset**: Real Kaggle Fake and Real News Dataset (44,868 articles)
-- **Visualization**: Matplotlib, Seaborn for comprehensive analysis
+All experiments use the same TF-IDF + Logistic Regression baseline, with exact duplicate
+articles removed before splitting (the raw dataset contains about 6,000 duplicates, which
+otherwise leak between train and test).
 
-## 📁 Repository Structure
-```
-├── machine_learning_Train.ipynb    # Main training notebook
-├── transformer_comparison.py       # Script for BERT/RoBERTa comparison
-├── Fake.csv                        # Fake news dataset
-├── True.csv                        # Real news dataset  
-├── README.md                       # Project documentation
-└── requirements.txt                # Dependencies (to be added)
-```
+| Experiment | Accuracy | F1 |
+|---|---|---|
+| One-line rule: text contains "(Reuters)" | 99.6% | |
+| Raw text | 99.1% | 0.992 |
+| Reuters dateline, URLs, Twitter handles, image credits removed | 98.6% | 0.988 |
+| ... plus blog phrases removed ("read more", "watch", "via") | 98.7% | 0.988 |
 
-## 🚀 Key Features
-- **RTX 4070 GPU Optimization**: Custom batch processing for maximum hardware utilization
-- **Comprehensive Model Comparison**: LSTM vs Traditional ML approaches
-- **Real-World Dataset**: 44K+ authentic news articles from Kaggle
-- **Advanced Preprocessing**: 59K+ word vocabulary with robust text cleaning
-- **Professional Visualizations**: 6-panel results dashboard with performance metrics
-- **Model Interpretability**: Attention mechanisms and prediction analysis
+Reproduce with:
 
-## ⚡ Hardware Optimization Highlights
-- **Batch Size**: 256 (4x larger than standard implementations)
-- **GPU Utilization**: 85-95% during training
-- **Memory Efficiency**: Optimized for RTX 4070's 8GB VRAM
-- **Training Speed**: Full convergence in 6 epochs
-
-## 📈 Performance Visualizations
-The project includes comprehensive visualizations:
-- Model accuracy comparison charts
-- Training progress curves  
-- ROC curves with AUC metrics
-- Confusion matrices
-- Dataset distribution analysis
-
-## 🛠 Setup and Installation
 ```bash
-# Clone the repository
-git clone https://github.com/efedemirciive/Machine_Learning_Fake_News_Detector.git
+python leakage_analysis.py
+```
 
-# Navigate to project directory
+## Why accuracy stays high after cleaning
+
+Removing the obvious markers barely changes accuracy. Looking at the features the model relies on explains why:
+
+- **"Real" signals:** `said`, `said on`, `on tuesday`, `on wednesday`, `president donald`
+- **"Fake" signals:** `this`, `just`, `gop`, `president trump`, `obama`, `you`
+
+These are differences in **writing style**: every "real" article comes from Reuters (neutral wire style,
+attributed quotes, weekday datelines), while the "fake" articles come from partisan blogs
+(informal tone, direct address, nicknames). The dataset therefore separates two publishers.
+A model trained on it would likely mislabel a true story written in blog style, or a false
+story written in news-agency style.
+
+## What I take from this
+
+- High accuracy on a benchmark is a reason to check for leakage, not a result by itself.
+- Removing duplicates before splitting matters: otherwise the same article appears in train and test.
+- Feature inspection (here, the strongest Logistic Regression coefficients) is a cheap and effective way to see what a model actually uses.
+- A credible evaluation would test on a **different dataset** than the one used for training (for example, train on this dataset and test on LIAR or WELFake).
+
+## Original models
+
+`machine_learning_Train.ipynb` contains the original experiments (Bidirectional LSTM in PyTorch,
+Random Forest, Logistic Regression), and `transformer_comparison.py` fine-tunes BERT and RoBERTa.
+They were trained on the raw text, so their ~99% scores are affected by the leakage described above
+and should be read in that light.
+
+## Setup
+
+The dataset is not included in this repository. Download it from Kaggle:
+[Fake and Real News Dataset](https://www.kaggle.com/datasets/clmentbisaillon/fake-and-real-news-dataset)
+and place `True.csv` and `Fake.csv` in the repository root.
+
+```bash
+git clone https://github.com/efedemirc/Machine_Learning_Fake_News_Detector.git
 cd Machine_Learning_Fake_News_Detector
-
-# Install dependencies
 pip install -r requirements.txt
 
-# Open the main notebook
-jupyter notebook machine_learning_Train.ipynb
-
-# Run Transformer Model Comparison
-python transformer_comparison.py
+python leakage_analysis.py          # leakage analysis (CPU, about a minute)
+jupyter notebook machine_learning_Train.ipynb   # original LSTM experiments
+python transformer_comparison.py    # BERT / RoBERTa (GPU recommended)
 ```
 
-## 🤖 Transformer Models (BERT & RoBERTa)
-A separate script `transformer_comparison.py` is available to compare the performance of transformer-based models (BERT, RoBERTa) against the LSTM baseline.
-- **BERT (bert-base-uncased)**: Fine-tuned for binary classification.
-- **RoBERTa (roberta-base)**: Optimized version of BERT.
+## Next steps
 
-These models are computationally intensive and trained for fewer epochs for comparison.
+- [ ] Cross-dataset evaluation (train on this dataset, test on LIAR / WELFake)
+- [ ] Re-run the LSTM and transformer models on the cleaned, deduplicated text
+- [ ] Compare against a style-only baseline (function words, punctuation) to measure how much is pure style
 
-## 💡 Key Insights
-- **Hardware optimization** is as important as algorithm selection for deep learning
-- **RTX 4070's memory bandwidth** enables massive batch processing impossible on standard setups
-- **Bidirectional LSTM** with proper optimization outperforms traditional ML significantly
-- **Real-world dataset performance** demonstrates production-ready capabilities
+## Tech
 
-## 🎯 Applications
-- **Content moderation** for social media platforms
-- **Fraud detection** in financial news analysis  
-- **Media verification** for journalism and fact-checking
-- **Academic research** in NLP and misinformation detection
+Python, PyTorch, scikit-learn, Hugging Face Transformers, pandas, Matplotlib
 
-## 👨‍💻 About
-Developed by **Efe Demir Civelek** - Software Engineering student specializing in AI/ML
-- 📧 Email: efedemircivelek@gmail.com
-- 💼 LinkedIn: https://www.linkedin.com/in/efe-demir-civelek-774201298/
-- 🎓 Currently seeking AI/ML internship opportunities in Berlin for 2025
+## License
 
-## 🏅 Academic Context
-This project demonstrates:
-- Advanced deep learning implementation with PyTorch
-- GPU optimization techniques for maximum hardware utilization
-- Real-world dataset handling and preprocessing at scale
-- Comparative analysis of multiple ML approaches
-- Professional-grade model evaluation and visualization
-
-## 📋 Requirements
-```
-torch>=1.9.0
-pandas>=1.3.0
-numpy>=1.21.0
-matplotlib>=3.4.0
-seaborn>=0.11.0
-scikit-learn>=1.0.0
-beautifulsoup4>=4.10.0
-selenium>=4.0.0
-```
-
-## 🔍 Model Architecture Details
-- **Input Layer**: 59,348-dimensional vocabulary embedding
-- **Hidden Layers**: Bidirectional LSTM with 128 hidden units per direction
-- **Dropout**: 30% regularization to prevent overfitting
-- **Output Layer**: Sigmoid activation for binary classification
-- **Optimization**: Adam optimizer with learning rate scheduling
-
-## 📊 Dataset Information
-- **Source**: Kaggle Fake and Real News Dataset
-- **Total Articles**: 44,868 (23,481 fake + 21,387 real)
-- **Average Length**: ~2,449 characters per article
-- **Preprocessing**: Text cleaning, tokenization, vocabulary mapping
-- **Split**: 70% training, 15% validation, 15% test
-
-## 🚀 Future Improvements
-- [x] Implement transformer models (BERT, RoBERTa) for comparison
-- [ ] Add multilingual fake news detection capabilities
-- [ ] Deploy model as REST API for real-time predictions
-- [ ] Implement attention visualization for model interpretability
-- [ ] Add support for other GPU architectures (RTX 3080, RTX 4080)
-
-## 📜 License
-This project is available under the MIT License. See LICENSE file for details.
-
-## 🙏 Acknowledgments
-- Kaggle for providing the high-quality fake news dataset
-- PyTorch community for excellent deep learning framework
-- NVIDIA for RTX 4070 GPU optimization capabilities
-
----
-⭐ If you find this project helpful, please consider giving it a star!
+MIT, see [LICENSE](LICENSE).
